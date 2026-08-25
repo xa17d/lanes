@@ -75,6 +75,28 @@ nonisolated struct TicketProvider: LaneProvider {
         return true
     }
 
+    /// Drop every link to `key` from the lane. The mirror of `link` — idempotent,
+    /// returning true only when something was actually removed. Clearing the last
+    /// link removes the store file so the lane reads as ticket-less again.
+    @discardableResult
+    static func unlink(key: String, store: LaneStore) throws -> Bool {
+        let links = store.value([TicketLink].self, storeKey) ?? []
+        let remaining = links.filter { $0.key != key }
+        guard remaining.count != links.count else { return false }
+        if remaining.isEmpty {
+            try store.clear(storeKey)
+        } else {
+            try store.setValue(remaining, storeKey)
+        }
+        return true
+    }
+
+    /// The lane's linked tickets, primary first. Used by the CLI to list them
+    /// without building `Item`s.
+    static func links(store: LaneStore) -> [TicketLink] {
+        store.value([TicketLink].self, storeKey) ?? []
+    }
+
     func items(for lane: Lane, store: LaneStore, services: Services) async -> [any Item] {
         let links = store.value([TicketLink].self, Self.storeKey) ?? []
         let chrome = services.chrome

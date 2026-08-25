@@ -24,6 +24,19 @@ mkdir -p "$DEST_DIR"
 rm -rf "$DEST"
 cp -R "$APP" "$DEST"
 
+# Install the `lanes` CLI as a symlink into the bundle. The app binary is also
+# the CLI — it dispatches on its arguments (see Lanes/App/main.swift) — so there
+# is nothing extra to build or keep in sync, and the link always points at the
+# copy that was just installed.
+CLI_DIR="$HOME/.local/bin"
+mkdir -p "$CLI_DIR"
+ln -sf "$DEST/Contents/MacOS/Lanes" "$CLI_DIR/lanes"
+echo "Installed CLI at $CLI_DIR/lanes"
+case ":$PATH:" in
+  *":$CLI_DIR:"*) ;;
+  *) echo "  note: $CLI_DIR is not on your PATH — add it to use \`lanes\` directly." ;;
+esac
+
 # Launch the installed copy.
 open "$DEST"
 echo "Installed and launched $DEST"
