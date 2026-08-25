@@ -12,10 +12,10 @@ import Foundation
 nonisolated enum LaneActions {
     static func newLaneRequest(root: URL, hooks: LaneHooks) -> InputRequest {
         InputRequest(title: "New lane", placeholder: "Lane name") { name in
-            let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty else { throw InputError(message: "Enter a lane name.") }
             // Create + run the lifecycle hooks; shared with the CLI's `create`.
-            return .enter(try LaneOperations.create(name: trimmed, root: root, hooks: hooks))
+            // The name is trimmed and validated by `LaneFS.validateName`, so both
+            // front ends reject the same things with the same message.
+            return .enter(try LaneOperations.create(name: name, root: root, hooks: hooks))
         }
     }
 
@@ -62,9 +62,7 @@ nonisolated enum LaneActions {
                                    .pushInput(InputRequest(title: "Rename lane",
                                                            placeholder: "New name",
                                                            initialText: lane.name) { name in
-                                       let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-                                       guard !trimmed.isEmpty else { throw InputError(message: "Enter a name.") }
-                                       _ = try LaneFS.rename(lane, to: trimmed)
+                                       _ = try LaneFS.rename(lane, to: name)
                                        return .popToRoot
                                    })
                                }))

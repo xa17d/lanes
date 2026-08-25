@@ -36,14 +36,26 @@ nonisolated struct CLIContext {
     /// never seeds catalogs, so running a command can't reconfigure the app.
     static func resolveRoot(_ args: Args) -> URL? {
         if let explicit = args.option("root") {
-            return URL(fileURLWithPath: (explicit as NSString).expandingTildeInPath,
-                       isDirectory: true)
+            return canonical((explicit as NSString).expandingTildeInPath)
         }
         if let env = ProcessInfo.processInfo.environment["LANES_ROOT"], !env.isEmpty {
-            return URL(fileURLWithPath: env, isDirectory: true)
+            return canonical(env)
         }
         guard let stored = defaults?.string(forKey: "rootPath"), !stored.isEmpty else { return nil }
-        return URL(fileURLWithPath: stored, isDirectory: true)
+        return canonical(stored)
+    }
+
+    /// A directory URL with symlinks resolved.
+    ///
+    /// **Resolving is required, not cosmetic.** `FileManager.contentsOfDirectory`
+    /// returns *zero* entries for a URL that is itself a symlink to a directory,
+    /// so `LaneFS.lanes(in:)` would report an empty root and every command would
+    /// quietly do nothing — `list` prints "No lanes", `refresh` becomes a no-op.
+    /// Unlike the app, whose root comes from an already-resolved `NSOpenPanel`
+    /// URL, the CLI takes arbitrary paths from `--root` and `$LANES_ROOT`, so a
+    /// root behind a symlink (a synced folder, a dotfiles shim) is easy to hit.
+    private static func canonical(_ path: String) -> URL {
+        URL(fileURLWithPath: path, isDirectory: true).resolvingSymlinksInPath()
     }
 
     /// The ticket base URL from the app's settings, used to turn a bare ticket

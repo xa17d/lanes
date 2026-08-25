@@ -60,7 +60,9 @@ nonisolated enum CLIOutput {
     static func lane(_ lane: Lane, context: CLIContext, includeRepos: Bool) -> LaneDTO {
         let markup = DescriptionMarkup.parse(from: lane.summary)
         let store = LaneStore(lane: lane)
-        let baseURL = CLIContext.ticketBaseURL()
+        // Via the injected closure, not the static, so output and script env
+        // resolve ticket URLs through the same configured source.
+        let baseURL = context.services.ticketBaseURL()
 
         let tickets = TicketProvider.links(store: store).map { link in
             LaneDTO.TicketDTO(
@@ -109,6 +111,17 @@ nonisolated enum CLIOutput {
 
     // MARK: - Human rendering
 
+    /// Left-align `text` in a `width`-character column.
+    ///
+    /// Not `String.padding(toLength:)`: that counts UTF-16 units while callers
+    /// size their columns with `.count` (grapheme clusters), so any non-BMP
+    /// character — an emoji in a script title — makes the string's UTF-16 length
+    /// exceed the column and `padding` silently *truncates* it ("🎉 Party" came
+    /// out as "🎉 Part"). Appending spaces can only ever pad.
+    static func pad(_ text: String, to width: Int) -> String {
+        text + String(repeating: " ", count: max(0, width - text.count))
+    }
+
     /// One lane per two lines: the identity line (name · ticket · badge) and, when
     /// there is one, the description indented beneath it. Mirrors how the panel
     /// stacks the description over the folder name.
@@ -144,9 +157,7 @@ nonisolated enum CLIOutput {
         }
 
         let width = rows.map(\.0.count).max() ?? 0
-        for (label, value) in rows {
-            print("\(label.padding(toLength: width, withPad: " ", startingAt: 0))  \(value)")
-        }
+        for (label, value) in rows { print("\(pad(label, to: width))  \(value)") }
     }
 
     /// ISO8601, matching how `JSONFile.encoder` writes dates — so the human and

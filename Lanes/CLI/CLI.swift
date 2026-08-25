@@ -232,8 +232,17 @@ nonisolated struct Args {
 
     init(_ raw: [String], allowed: Set<String>) throws {
         var iterator = raw.makeIterator()
+        // Everything after a bare `--` is a positional, whatever it looks like.
+        // Lane names and descriptions are arbitrary text, so a value may legally
+        // begin with `--` (`lanes describe x -- "--> triage"`); without the
+        // terminator such a value is unrepresentable.
+        var endOfOptions = false
         while let token = iterator.next() {
-            guard token.hasPrefix("--"), token.count > 2 else {
+            if !endOfOptions, token == "--" {
+                endOfOptions = true
+                continue
+            }
+            guard !endOfOptions, token.hasPrefix("--"), token.count > 2 else {
                 positionals.append(token)
                 continue
             }

@@ -59,7 +59,13 @@ Wrappers: `build-and-run.sh` (Debug + launch), `install.sh` (Release → `~/Appl
 ## Testing
 
 There is **no XCTest target.**
-Logic is verified with throwaway `swiftc` harnesses compiled against the relevant source files plus a temporary `main.swift`, run against real fixtures (temp dirs, real `git init` repos).
+
+`./test.sh` runs the committed suite in `Tests/` — a plain executable compiled with `swiftc` against the real sources (Model/Services/Providers/CLI, no UI), asserting against real fixtures in temp dirs.
+`Tests/CLITests.swift` holds the cases and a `runAllTests()`; `Tests/main.swift` is just the entry point, because Swift only allows top-level code in a file with that name.
+Each case there was written against a defect found in review and verified to fail before its fix — keep that discipline when adding to it.
+The suite needs the sandbox disabled (it writes lane folders and runs hook scripts).
+
+For one-off exploration, the same pattern works as a throwaway harness compiled against the relevant source files plus a temporary `main.swift`.
 Pattern:
 
 ```sh

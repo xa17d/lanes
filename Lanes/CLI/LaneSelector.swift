@@ -31,10 +31,15 @@ nonisolated enum LaneSelector {
             return match
         }
 
+        // Compare with symlinks resolved on both sides: the root is canonicalized
+        // by `CLIContext`, so a lane's own URL is already real, while the path a
+        // user (or a `--json` round trip through a synced folder) hands us may
+        // still run through a link. `standardizedFileURL` alone only removes
+        // "."/".." and would miss that.
         let expanded = (selector as NSString).expandingTildeInPath
         if expanded.contains("/") {
-            let target = URL(fileURLWithPath: expanded, isDirectory: true).standardizedFileURL
-            if let match = lanes.first(where: { $0.url.standardizedFileURL == target }) {
+            let target = URL(fileURLWithPath: expanded, isDirectory: true).resolvingSymlinksInPath()
+            if let match = lanes.first(where: { $0.url.resolvingSymlinksInPath() == target }) {
                 return match
             }
         }

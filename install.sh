@@ -30,7 +30,9 @@ cp -R "$APP" "$DEST"
 # copy that was just installed.
 CLI_DIR="$HOME/.local/bin"
 mkdir -p "$CLI_DIR"
-ln -sf "$DEST/Contents/MacOS/Lanes" "$CLI_DIR/lanes"
+# -n so an existing symlink is replaced rather than followed (without it, a
+# link that already points at a directory would get the new link created inside).
+ln -sfn "$DEST/Contents/MacOS/Lanes" "$CLI_DIR/lanes"
 echo "Installed CLI at $CLI_DIR/lanes"
 case ":$PATH:" in
   *":$CLI_DIR:"*) ;;

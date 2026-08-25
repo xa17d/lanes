@@ -52,6 +52,21 @@ lanes show ~/lanes/RMF-1437\ review
 Archived lanes are a separate set, mirroring the panel's either/or archived view.
 Pass `--archived` to look there instead.
 
+Lane names must be a single path component: no `/`, not `.` or `..`, and not starting with `.`.
+Those are rejected rather than silently creating a directory that never shows up as a lane.
+
+## Values that start with `--`
+
+A description or a lane name may legitimately begin with `--`, which would otherwise be read as an option.
+Use a bare `--` to end option parsing; everything after it is a positional value.
+
+```sh
+lanes describe "PROJ-123 review" -- "--> blocked on review"
+lanes rename --root ~/lanes -- "--old name" "new name"
+```
+
+As with any POSIX tool, options must come *before* the `--`, so `--root` goes first.
+
 ## Commands
 
 ### Lanes
