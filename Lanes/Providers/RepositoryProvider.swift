@@ -40,7 +40,7 @@ nonisolated struct RepositoryProvider: LaneProvider {
                         icon: .repo,
                         keywords: ["repo", "git"],
                         childrenProvider: {
-                            scripts.repoItems(scripts: repoScripts, root: root, repoURL: repoURL,
+                            scripts.repoItems(scripts: repoScripts, repoURL: repoURL,
                                               lane: lane, ticket: ticket)
                         }
                     )

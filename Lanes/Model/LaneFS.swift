@@ -44,11 +44,6 @@ nonisolated enum LaneFS {
         lanesDir(in: root).appendingPathComponent("config", isDirectory: true)
     }
 
-    /// `<root>/.lanes/config/browser` - optional macOS app name for web links.
-    static func browserConfigURL(in root: URL) -> URL {
-        configDir(in: root).appendingPathComponent("browser")
-    }
-
     /// `<root>/.lanes/config/template` — its contents seed every new lane.
     static func templateDir(in root: URL) -> URL {
         configDir(in: root).appendingPathComponent("template", isDirectory: true)

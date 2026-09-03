@@ -100,19 +100,19 @@ nonisolated struct ScriptItems: Sendable {
     func laneItems(root: URL, lane: Lane, ticket: TicketEnv?) -> [any Item] {
         let env = Self.laneEnv(for: lane, ticket: ticket)
         return Self.effectiveScripts(in: LaneFS.scriptDir(in: root), root: root).map { script in
-            item(id: "script:\(script.display.path)", script: script, root: root, cwd: lane.url, env: env)
+            item(id: "script:\(script.display.path)", script: script, cwd: lane.url, env: env)
         }
     }
 
     /// Per-repository actions, run in `repoURL`. `scripts` is the already-read
     /// listing of `<root>/.lanes/config/script/repository` (read once and reused
     /// across repos).
-    func repoItems(scripts: [EffectiveScript], root: URL, repoURL: URL, lane: Lane, ticket: TicketEnv?) -> [any Item] {
+    func repoItems(scripts: [EffectiveScript], repoURL: URL, lane: Lane, ticket: TicketEnv?) -> [any Item] {
         var env = Self.laneEnv(for: lane, ticket: ticket)
         env["REPO_DIR"] = repoURL.path
         env["REPO_NAME"] = repoURL.lastPathComponent
         return scripts.map { script in
-            item(id: "repo:\(repoURL.path):script:\(script.display.path)", script: script, root: root, cwd: repoURL, env: env)
+            item(id: "repo:\(repoURL.path):script:\(script.display.path)", script: script, cwd: repoURL, env: env)
         }
     }
 
@@ -122,7 +122,7 @@ nonisolated struct ScriptItems: Sendable {
         lane.scriptEnv.merging(ticket?.vars ?? [:]) { _, new in new }
     }
 
-    private func item(id: String, script: EffectiveScript, root: URL, cwd: URL, env: [String: String]) -> any Item {
+    private func item(id: String, script: EffectiveScript, cwd: URL, env: [String: String]) -> any Item {
         let shell = self.shell
         let path = script.exec.path
         let parsed = Self.parse(script.display)
@@ -137,9 +137,7 @@ nonisolated struct ScriptItems: Sendable {
             run: {
                 // Silent: exec the file directly so its shebang chooses the
                 // interpreter; a nonzero exit throws ShellError (stderr → toast).
-                // Read at activation so editing the preference also affects cached items.
-                let launchEnv = env.merging(BrowserPreference.read(in: root).scriptEnv) { _, new in new }
-                try shell.run(path, [], cwd: cwd, env: launchEnv)
+                try shell.run(path, [], cwd: cwd, env: env)
                 return .dismiss
             }
         )
