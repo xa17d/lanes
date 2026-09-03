@@ -2,7 +2,7 @@
 //  TicketProvider.swift
 //  Lanes
 //
-//  Section 0. One item per linked ticket (focus-or-open in Chrome). The
+//  Section 0. One item per linked ticket (focus-or-open in Chrome by default). The
 //  "Link ticket…" action lives under "Manage lane…" (built by LaneActions) so
 //  the lane's top level holds only the actual tickets. No ticket-tracker auth
 //  in v1.
@@ -78,6 +78,8 @@ nonisolated struct TicketProvider: LaneProvider {
     func items(for lane: Lane, store: LaneStore, services: Services) async -> [any Item] {
         let links = store.value([TicketLink].self, Self.storeKey) ?? []
         let chrome = services.chrome
+        let shell = services.shell
+        let root = LaneActions.root(of: lane)
         let baseURL = services.ticketBaseURL
 
         return links.map { link in
@@ -93,7 +95,13 @@ nonisolated struct TicketProvider: LaneProvider {
                     guard let linkURL else {
                         throw InputError(message: "Set a ticket base URL in Settings (⌘,) first.")
                     }
-                    try chrome.focusOrOpen(urlContaining: key, fallback: linkURL)
+                    let browser = BrowserPreference.read(in: root)
+                    if browser.usesChromeForTickets {
+                        try chrome.focusOrOpen(urlContaining: key, fallback: linkURL,
+                                               allowDefaultBrowserFallback: browser.application.isEmpty)
+                    } else {
+                        try shell.run("/usr/bin/open", browser.openArguments(for: linkURL))
+                    }
                     return .dismiss
                 }
             )
