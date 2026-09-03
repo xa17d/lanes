@@ -1,7 +1,7 @@
 # Configuring Lanes
 
 Everything Lanes stores or reads for a root lives under a single hidden `.lanes/` folder inside that root.
-Drop files in the right place and they take effect immediately — there's no settings file to edit and no restart needed.
+Drop files in the right place and they take effect immediately, with no restart needed.
 
 ```
 <root>/
@@ -17,6 +17,7 @@ Drop files in the right place and they take effect immediately — there's no se
     │       └── checkout/    ← the git clone (a rebuildable cache)
     ├── repos.json           ← known-repos list for the "Clone repo…" action
     └── config/              ← user configuration (everything below is optional)
+        ├── browser          ← macOS browser app name, e.g. Google Chrome
         ├── template/        ← seeds the contents of every new lane
         ├── template.catalog ← OR point the template at a catalog (pointer wins)
         ├── script/          ← custom actions (named <order>---<icon>---<name>.<ext>)
@@ -33,6 +34,30 @@ Drop files in the right place and they take effect immediately — there's no se
 A lane is just a folder.
 Its identity, name, and archived state come from where the folder lives; the only persisted metadata is `.lane/lane.json` (a UUID, timestamps, and the optional description).
 Archived lanes live under `.lanes/archive/`.
+
+---
+
+## Browser preference
+
+To open work links in a specific browser, put its macOS application name in **`<root>/.lanes/config/browser`** as plain text, without quotes:
+
+```text
+Google Chrome
+```
+
+Other app names, such as `Safari` or `Firefox`, also work; use `default` to explicitly choose the system default browser.
+The preference is per root and is read each time an action runs, so no restart or refresh is needed.
+It does not change your macOS default browser.
+
+Lanes exports the trimmed value as **`LANES_BROWSER`** to lane and repository action scripts.
+The default catalog's **Open GitHub Actions**, **Open repo in browser**, and **Open PR** actions honor it for HTTP/HTTPS links; apply the catalog update in **Settings → Catalogs** to get the updated scripts.
+Built-in ticket actions also honor it.
+Open PR and ticket actions retain their existing Chrome tab-focus behavior when `Google Chrome` is selected.
+An unavailable named browser reports an error instead of silently opening a work link in another browser.
+
+Removing the file or leaving it blank preserves existing behavior: GitHub Actions and repository pages use the system default browser, while Open PR and ticket actions use Chrome.
+Custom scripts must use `LANES_BROWSER` explicitly, as in the example below; commands that hardcode their own browser are not intercepted.
+Folder-opening and application-specific actions are unaffected.
 
 ---
 
@@ -93,6 +118,7 @@ Scripts inherit your environment (so `PATH` etc. are intact) plus:
 | `LANE_DIR`    | ✅ lane folder path | ✅ |
 | `LANE_NAME`   | ✅ folder name      | ✅ |
 | `LANE_ID`     | ✅ lane UUID        | ✅ |
+| `LANES_BROWSER` | ✅ configured browser app name, `default`, or empty | ✅ |
 | `TICKET_KEY`  | ✅ primary linked ticket key (e.g. `PROJ-123`) | ✅ |
 | `TICKET_URL`  | ✅ that ticket's URL | ✅ |
 | `TICKET_KEYS` | ✅ all linked ticket keys, newline-separated | ✅ |
@@ -112,7 +138,12 @@ Iterate them with `while IFS= read -r key; do …; done <<< "$TICKET_KEYS"`.
 ```sh
 #!/usr/bin/env bash
 set -euo pipefail
-open "${TICKET_URL:?No ticket linked to this lane}"
+url="${TICKET_URL:?No ticket linked to this lane}"
+if [[ ( "$url" == http://* || "$url" == https://* ) && -n "${LANES_BROWSER:-}" && "$LANES_BROWSER" != default ]]; then
+  open -a "$LANES_BROWSER" "$url"
+else
+  open "$url"
+fi
 ```
 
 `.lanes/config/script/repository/10---arrow.triangle.2.circlepath---fetch.sh` (shows as **fetch** inside each repo):
