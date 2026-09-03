@@ -79,7 +79,6 @@ nonisolated struct TicketProvider: LaneProvider {
         let links = store.value([TicketLink].self, Self.storeKey) ?? []
         let chrome = services.chrome
         let shell = services.shell
-        let root = LaneActions.root(of: lane)
         let baseURL = services.ticketBaseURL
 
         return links.map { link in
@@ -95,7 +94,7 @@ nonisolated struct TicketProvider: LaneProvider {
                     guard let linkURL else {
                         throw InputError(message: "Set a ticket base URL in Settings (⌘,) first.")
                     }
-                    let browser = BrowserPreference.read(in: root)
+                    let browser = BrowserPreference.read()
                     if browser.usesChromeForTickets {
                         try chrome.focusOrOpen(urlContaining: key, fallback: linkURL,
                                                allowDefaultBrowserFallback: browser.application.isEmpty)

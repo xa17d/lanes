@@ -1,11 +1,12 @@
 import Foundation
 
-/// Per-root web browser override. Empty preserves each action's existing behavior.
+/// App-wide web browser override. Empty preserves each action's existing behavior.
 nonisolated struct BrowserPreference: Sendable {
+    static let defaultsKey = "browserApplication"
     let application: String
 
-    static func read(in root: URL) -> BrowserPreference {
-        let value = (try? String(contentsOf: LaneFS.browserConfigURL(in: root), encoding: .utf8)) ?? ""
+    static func read(defaults: UserDefaults = .standard) -> BrowserPreference {
+        let value = defaults.string(forKey: defaultsKey) ?? ""
         return BrowserPreference(application: value.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 

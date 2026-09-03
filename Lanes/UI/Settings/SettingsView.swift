@@ -108,6 +108,8 @@ struct SettingsView: View {
                 }
             }
 
+            BrowserSettingsSection()
+
             Section("Tickets") {
                 TextField("Base URL", text: $ticketBaseURL,
                           prompt: Text("https://yourco.atlassian.net/browse/"))

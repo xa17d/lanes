@@ -1,6 +1,7 @@
 # Configuring Lanes
 
 Everything Lanes stores or reads for a root lives under a single hidden `.lanes/` folder inside that root.
+App-wide preferences, including the browser choice, live in macOS UserDefaults and are managed in Settings.
 Drop files in the right place and they take effect immediately, with no restart needed.
 
 ```
@@ -17,7 +18,6 @@ Drop files in the right place and they take effect immediately, with no restart 
     │       └── checkout/    ← the git clone (a rebuildable cache)
     ├── repos.json           ← known-repos list for the "Clone repo…" action
     └── config/              ← user configuration (everything below is optional)
-        ├── browser          ← macOS browser app name, e.g. Google Chrome
         ├── template/        ← seeds the contents of every new lane
         ├── template.catalog ← OR point the template at a catalog (pointer wins)
         ├── script/          ← custom actions (named <order>---<icon>---<name>.<ext>)
@@ -39,14 +39,10 @@ Archived lanes live under `.lanes/archive/`.
 
 ## Browser preference
 
-To open work links in a specific browser, put its macOS application name in **`<root>/.lanes/config/browser`** as plain text, without quotes:
-
-```text
-Google Chrome
-```
-
-Other app names, such as `Safari` or `Firefox`, also work; use `default` to explicitly choose the system default browser.
-The preference is per root and is read each time an action runs, so no restart or refresh is needed.
+Choose **Settings → General → Browser → Open web links in → Google Chrome** to open work links in Chrome.
+The picker also offers Safari, Firefox, and the system default browser; **Choose another browser...** selects another installed app.
+The preference is app-wide, stored alongside the other settings in macOS UserDefaults, and is read each time an action runs, so no restart or refresh is needed.
+No config file is required.
 It does not change your macOS default browser.
 
 Lanes exports the trimmed value as **`LANES_BROWSER`** to lane and repository action scripts.
@@ -55,7 +51,7 @@ Built-in ticket actions also honor it.
 Open PR and ticket actions retain their existing Chrome tab-focus behavior when `Google Chrome` is selected.
 An unavailable named browser reports an error instead of silently opening a work link in another browser.
 
-Removing the file or leaving it blank preserves existing behavior: GitHub Actions and repository pages use the system default browser, while Open PR and ticket actions use Chrome.
+Choosing **Action defaults** preserves existing behavior: GitHub Actions and repository pages use the system default browser, while Open PR and ticket actions use Chrome.
 Custom scripts must use `LANES_BROWSER` explicitly, as in the example below; commands that hardcode their own browser are not intercepted.
 Folder-opening and application-specific actions are unaffected.
 
