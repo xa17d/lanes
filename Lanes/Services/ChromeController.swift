@@ -3,8 +3,8 @@
 //  Lanes
 //
 //  Focus an existing Chrome tab by URL substring, else open a fallback URL.
-//  Chrome is the target browser; if it isn't installed we fall back to the
-//  default browser via NSWorkspace and surface a toast.
+//  Chrome is the target browser; callers can allow a fallback to the default
+//  browser via NSWorkspace if Chrome isn't installed.
 //
 
 import Foundation
@@ -16,7 +16,8 @@ nonisolated struct ChromeController: Sendable {
     private static let appName = "Google Chrome"
 
     @discardableResult
-    func focusOrOpen(urlContaining substring: String, fallback: URL) throws -> String {
+    func focusOrOpen(urlContaining substring: String, fallback: URL,
+                     allowDefaultBrowserFallback: Bool = true) throws -> String {
         let source = Self.script
             .replacingOccurrences(of: "%SUBSTR%", with: AppleScriptEscaping.quote(substring))
             .replacingOccurrences(of: "%FALLBACK%", with: AppleScriptEscaping.quote(fallback.absoluteString))
@@ -26,9 +27,10 @@ nonisolated struct ChromeController: Sendable {
             if error.isNotAuthorized {
                 throw AutomationError.notAuthorized(app: Self.appName)
             }
-            // Most likely Chrome isn't installed: open in the default browser
-            // and report it.
-            NSWorkspace.shared.open(fallback)
+            // Preserve the legacy fallback only when no browser was explicitly chosen.
+            if allowDefaultBrowserFallback {
+                NSWorkspace.shared.open(fallback)
+            }
             throw AutomationError.notInstalled(app: Self.appName)
         }
     }

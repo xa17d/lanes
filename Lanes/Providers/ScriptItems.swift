@@ -137,7 +137,9 @@ nonisolated struct ScriptItems: Sendable {
             run: {
                 // Silent: exec the file directly so its shebang chooses the
                 // interpreter; a nonzero exit throws ShellError (stderr → toast).
-                try shell.run(path, [], cwd: cwd, env: env)
+                // Read at activation so editing the preference also affects cached items.
+                let launchEnv = env.merging(BrowserPreference.read().scriptEnv) { _, new in new }
+                try shell.run(path, [], cwd: cwd, env: launchEnv)
                 return .dismiss
             }
         )
