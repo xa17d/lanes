@@ -11,10 +11,12 @@ import Foundation
 
 nonisolated enum LaneFSError: LocalizedError {
     case alreadyExists(String)
+    case invalidName(String)
 
     var errorDescription: String? {
         switch self {
         case .alreadyExists(let name): return "“\(name)” already exists."
+        case .invalidName(let reason): return reason
         }
     }
 }
@@ -185,7 +187,36 @@ nonisolated enum LaneFS {
 
     // MARK: - Mutations
 
-    static func create(name: String, in root: URL) throws -> Lane {
+    /// Trim `raw` and reject anything that would not come back as a lane.
+    ///
+    /// A lane is *identified by its folder name*, so the name has to be a single
+    /// path component that the scan in `lanes(in:)` will actually find again.
+    /// Without this, a name carrying `/` or `..` resolves through
+    /// `appendingPathComponent` into a directory somewhere else entirely, and a
+    /// leading `.` produces a folder that `childDirectories` skips — both succeed
+    /// and then simply never appear in the list. That silent orphaning is easy to
+    /// hit from a script (`lanes create "$TITLE"`) and easy to hit by accident in
+    /// the panel's text field, so both front ends validate here rather than each
+    /// guarding for itself.
+    static func validateName(_ raw: String) throws -> String {
+        let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else {
+            throw LaneFSError.invalidName("Lane name must not be empty.")
+        }
+        guard !name.contains("/") else {
+            throw LaneFSError.invalidName("Lane name must not contain “/”.")
+        }
+        guard name != ".", name != ".." else {
+            throw LaneFSError.invalidName("“\(name)” is not a valid lane name.")
+        }
+        guard !name.hasPrefix(".") else {
+            throw LaneFSError.invalidName("Lane name must not start with “.” — it would be hidden from the lane list.")
+        }
+        return name
+    }
+
+    static func create(name rawName: String, in root: URL) throws -> Lane {
+        let name = try validateName(rawName)
         try fm.createDirectory(at: root, withIntermediateDirectories: true)
         let dest = root.appendingPathComponent(name, isDirectory: true)
         guard !fm.fileExists(atPath: dest.path) else { throw LaneFSError.alreadyExists(name) }
@@ -226,7 +257,8 @@ nonisolated enum LaneFS {
         return try self.lane(at: dest)
     }
 
-    static func rename(_ lane: Lane, to name: String) throws -> Lane {
+    static func rename(_ lane: Lane, to rawName: String) throws -> Lane {
+        let name = try validateName(rawName)
         let parent = lane.url.deletingLastPathComponent()
         let dest = parent.appendingPathComponent(name, isDirectory: true)
         guard !fm.fileExists(atPath: dest.path) else { throw LaneFSError.alreadyExists(name) }

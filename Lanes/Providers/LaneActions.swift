@@ -12,11 +12,10 @@ import Foundation
 nonisolated enum LaneActions {
     static func newLaneRequest(root: URL, hooks: LaneHooks) -> InputRequest {
         InputRequest(title: "New lane", placeholder: "Lane name") { name in
-            let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty else { throw InputError(message: "Enter a lane name.") }
-            let lane = try LaneFS.create(name: trimmed, in: root)
-            // Run the lifecycle hooks (extract-ticket, then update-lane-description).
-            return .enter(hooks.apply(to: lane, root: root))
+            // Create + run the lifecycle hooks; shared with the CLI's `create`.
+            // The name is trimmed and validated by `LaneFS.validateName`, so both
+            // front ends reject the same things with the same message.
+            return .enter(try LaneOperations.create(name: name, root: root, hooks: hooks))
         }
     }
 
@@ -63,9 +62,7 @@ nonisolated enum LaneActions {
                                    .pushInput(InputRequest(title: "Rename lane",
                                                            placeholder: "New name",
                                                            initialText: lane.name) { name in
-                                       let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-                                       guard !trimmed.isEmpty else { throw InputError(message: "Enter a name.") }
-                                       _ = try LaneFS.rename(lane, to: trimmed)
+                                       _ = try LaneFS.rename(lane, to: name)
                                        return .popToRoot
                                    })
                                }))
@@ -94,8 +91,7 @@ nonisolated enum LaneActions {
         } else {
             items.append(BasicItem(id: "mgmt:archive", title: "Archive", icon: .archive,
                                    run: {
-                                       hooks.cleanup(lane, root: root)
-                                       _ = try LaneFS.archive(lane, in: root)
+                                       try LaneOperations.archive(lane, root: root, hooks: hooks)
                                        return .popToRoot
                                    }))
         }
@@ -106,8 +102,7 @@ nonisolated enum LaneActions {
                                        BasicItem(id: "mgmt:delete:confirm", title: "Delete permanently",
                                                  icon: .trash,
                                                  run: {
-                                                     hooks.cleanup(lane, root: root)
-                                                     try LaneFS.delete(lane)
+                                                     try LaneOperations.delete(lane, root: root, hooks: hooks)
                                                      return .popToRoot
                                                  }),
                                        BasicItem(id: "mgmt:delete:cancel", title: "Cancel", icon: .generic,

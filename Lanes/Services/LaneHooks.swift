@@ -114,9 +114,12 @@ nonisolated struct LaneHooks: Sendable {
 
     /// The lane's script env with its primary ticket's `TICKET_*` layered on
     /// (when one is linked), so a hook can reference the just-extracted ticket.
+    /// Built by `ScriptItems.laneEnv` so a hook and a custom action see exactly
+    /// the same variables — they're documented together in CONFIGURATION.md, and
+    /// two copies of the merge would let them drift apart.
     private func laneEnv(_ lane: Lane, store: LaneStore) -> [String: String] {
-        let ticket = TicketProvider.env(store: store, baseURL: baseURL)
-        return lane.scriptEnv.merging(ticket?.vars ?? [:]) { _, new in new }
+        ScriptItems.laneEnv(for: lane,
+                            ticket: TicketProvider.env(store: store, baseURL: baseURL))
     }
 
     /// The effective executable for hook `name`: a `<name>.catalog` pointer wins

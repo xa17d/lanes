@@ -94,6 +94,24 @@ nonisolated struct ScriptItems: Sendable {
     static func title(for url: URL) -> String { parse(url).title }
     static func icon(for url: URL) -> IconToken { parse(url).icon }
 
+    /// The scripts in `dir` whose display title matches `name` case-insensitively,
+    /// falling back to a filename match so both `Claude` and the raw
+    /// `20---sparkles---Claude.sh` select the same action.
+    ///
+    /// Returns every match rather than picking one, so the caller can tell "no
+    /// such action" from "that name is ambiguous". Used by the CLI, which selects
+    /// an action by name where the panel selects it by row.
+    static func matching(_ name: String, in dir: URL, root: URL) -> [EffectiveScript] {
+        let scripts = effectiveScripts(in: dir, root: root)
+        let byTitle = scripts.filter {
+            title(for: $0.display).compare(name, options: .caseInsensitive) == .orderedSame
+        }
+        if !byTitle.isEmpty { return byTitle }
+        return scripts.filter {
+            $0.display.lastPathComponent.compare(name, options: .caseInsensitive) == .orderedSame
+        }
+    }
+
     // MARK: - Items
 
     /// Lane-level actions from `<root>/.lanes/config/script`.
@@ -108,9 +126,7 @@ nonisolated struct ScriptItems: Sendable {
     /// listing of `<root>/.lanes/config/script/repository` (read once and reused
     /// across repos).
     func repoItems(scripts: [EffectiveScript], repoURL: URL, lane: Lane, ticket: TicketEnv?) -> [any Item] {
-        var env = Self.laneEnv(for: lane, ticket: ticket)
-        env["REPO_DIR"] = repoURL.path
-        env["REPO_NAME"] = repoURL.lastPathComponent
+        let env = Self.repoEnv(for: lane, ticket: ticket, repoURL: repoURL)
         return scripts.map { script in
             item(id: "repo:\(repoURL.path):script:\(script.display.path)", script: script, cwd: repoURL, env: env)
         }
@@ -118,8 +134,20 @@ nonisolated struct ScriptItems: Sendable {
 
     // MARK: - Internals
 
-    private static func laneEnv(for lane: Lane, ticket: TicketEnv?) -> [String: String] {
+    /// The environment a lane-level script runs with: the lane's base vars plus
+    /// its ticket's `TICKET_*` when one is linked. Internal (not private) so the
+    /// CLI's `script run` builds the exact same environment as the panel.
+    static func laneEnv(for lane: Lane, ticket: TicketEnv?) -> [String: String] {
         lane.scriptEnv.merging(ticket?.vars ?? [:]) { _, new in new }
+    }
+
+    /// The environment a per-repository script runs with: `laneEnv` plus the
+    /// repo's `REPO_DIR`/`REPO_NAME`. Mirrors what `repoItems` layers on.
+    static func repoEnv(for lane: Lane, ticket: TicketEnv?, repoURL: URL) -> [String: String] {
+        var env = laneEnv(for: lane, ticket: ticket)
+        env["REPO_DIR"] = repoURL.path
+        env["REPO_NAME"] = repoURL.lastPathComponent
+        return env
     }
 
     private func item(id: String, script: EffectiveScript, cwd: URL, env: [String: String]) -> any Item {

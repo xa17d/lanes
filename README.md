@@ -58,6 +58,23 @@ The app is unsandboxed (it runs `git` and drives Chrome / iTerm via Apple Events
 
 **`./install.sh`** builds a Release `Lanes.app` and installs it (→ `~/Applications`; pass `/Applications` to override), then launches it.
 Re-run it to update; enable **Launch at login** in Settings once installed.
+It also symlinks the `lanes` CLI into `~/.local/bin`.
+
+## Command line
+
+The same binary is also a CLI, so lanes can be driven by scripts and coding agents.
+
+```sh
+lanes list --json                          # every lane, with its ticket and status
+lanes refresh                              # re-run the hooks (⌘R for the terminal)
+lanes script run "PROJ-123 review" Claude  # trigger one of the lane's actions
+lanes archive "PROJ-123 review"            # runs the cleanup hook, then archives
+```
+
+It uses the root you configured in the app, so there is nothing extra to set up.
+Creating, archiving, and deleting go through the same code as the panel — templates are seeded, and the lifecycle hooks run — so the two stay consistent.
+
+See **[doc/CLI.md](doc/CLI.md)** for the full command reference.
 
 ## License
 

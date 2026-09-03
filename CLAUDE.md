@@ -4,6 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Lanes is a keyboard-first macOS launcher for switching between parallel work "lanes".
 See `README.md` for the user-facing feature set, and `doc/CONFIGURATION.md` for the user-facing reference on the `<root>/.lanes/` config surface (templates, scripts, descriptions/status badges, hooks, catalogs) — keep that doc in sync when changing any of those behaviors.
+`doc/CLI.md` is the reference for the `lanes` command line — keep it in sync when changing a command, its output, or its exit codes.
 
 Note: the app/product is named **Lanes** (`PRODUCT_NAME = Lanes`), so the built bundle is `Lanes.app` and the binary is `Lanes`.
 The Xcode target, scheme, project file (`Lanes.xcodeproj`) and source folder (`Lanes/`) all use the name `Lanes`, and the bundle id is `at.xa1.lanes`.
@@ -58,7 +59,13 @@ Wrappers: `build-and-run.sh` (Debug + launch), `install.sh` (Release → `~/Appl
 ## Testing
 
 There is **no XCTest target.**
-Logic is verified with throwaway `swiftc` harnesses compiled against the relevant source files plus a temporary `main.swift`, run against real fixtures (temp dirs, real `git init` repos).
+
+`./test.sh` runs the committed suite in `Tests/` — a plain executable compiled with `swiftc` against the real sources (Model/Services/Providers/CLI, no UI), asserting against real fixtures in temp dirs.
+`Tests/CLITests.swift` holds the cases and a `runAllTests()`; `Tests/main.swift` is just the entry point, because Swift only allows top-level code in a file with that name.
+Each case there was written against a defect found in review and verified to fail before its fix — keep that discipline when adding to it.
+The suite needs the sandbox disabled (it writes lane folders and runs hook scripts).
+
+For one-off exploration, the same pattern works as a throwaway harness compiled against the relevant source files plus a temporary `main.swift`.
 Pattern:
 
 ```sh
@@ -86,7 +93,13 @@ The SwiftUI views, the Chrome AppleScript controller, the global hotkey, and the
 
 The Xcode target uses a `PBXFileSystemSynchronizedRootGroup`: **any `.swift` file added under `Lanes/` is automatically compiled — no `project.pbxproj` edits needed** for new sources.
 pbxproj surgery is only required for SPM packages or build-setting changes.
-Folders mirror the layers: `App/ Window/ Model/ Providers/ Services/ Search/ UI/ Design/`.
+Folders mirror the layers: `App/ Window/ Model/ Providers/ Services/ Search/ UI/ Design/`, plus `CLI/`.
+
+**Entry point: `App/main.swift`, not `@main`.**
+One binary is both the menu-bar app and the `lanes` CLI, so `LanesApp` deliberately carries **no `@main` attribute** — `main.swift` is the entry point and calls `LanesApp.main()` itself.
+`CLI.parse` decides which one runs, on argument *shape*: a known command or top-level flag, or anything starting with `--`, is the CLI; a single-dash argument is macOS's own (`-psn_0_…`, `-NSDocumentRevisionsDebugMode`) and starts the GUI; a bare word is a typo and gets a usage error.
+Do not key that decision off `isatty` — the CLI's whole point is being scripted, and a pipeline has no terminal, so a typo would silently launch a menu-bar app and hang.
+A CLI run exits before `NSApplication` is ever created, so it cannot disturb a running copy of the app.
 
 ## Architecture
 
@@ -141,6 +154,10 @@ Four layers, nothing below couples to anything above:
   `ItemLoader` runs them concurrently in a `TaskGroup` with a per-provider 3s timeout, streaming results that `LaneModel` merges by `(section, title)`.
 - **Services** (`Services/`) — every side effect (Shell, GitInspector, the Chrome AppleScript controller, AppLauncher), injected into providers.
   `KeepAwake` (also in `Services/`, so `LaneModel` stays harness-compilable) is a `@MainActor ObservableObject` wrapping a `ProcessInfo` activity (`.idleSystemSleepDisabled`) that prevents idle *system* sleep while active (display may still sleep); owned by `AppCore`, off at launch. Toggled from the menu bar ("Keep system awake", which checks the item + adds a small monochrome `bolt.fill` badge to the status icon) and **⌘K while the panel is open** (`PanelController` → `LaneModel.toggleKeepAwake`); while active, `RootView` shows an informational banner (with a "Turn Off") at any depth. `LaneModel` observes `KeepAwake` so the banner reflects toggles from any source.
+- **CLI** (`CLI/`) — the `lanes` command line, a **second front end over the same model layer**, not a reimplementation. `CLI.parse`/`run` dispatch (see the entry-point note above), `CLIContext` resolves the root (`--root` › `LANES_ROOT` › the app's `rootPath` default) and builds the same `Services` bundle, `LaneSelector` maps a `<lane>` argument to a `Lane` by name/id/path, `CLIOutput` renders the DTOs (encoded with `JSONFile.encoder`, so CLI JSON matches what's on disk), and `Commands` holds one thin function per command.
+  `CLIProcess.runInheritingIO` is the one deliberate divergence from the panel: `Shell.run` *captures* output for a toast, while `script run` attaches the caller's stdio and propagates the child's exit status.
+  Reaching the app's `UserDefaults` needs care — run directly, `Bundle.main` *is* the app so `.standard` is the right domain; run through the installed symlink it is not, and only `UserDefaults(suiteName:)` reaches it. `AppInfo.isMainBundleTheApp` picks, and `AppInfo.bundle` recovers the real bundle from the executable path so `--version` works either way.
+- **Shared lifecycle ops** (`Model/LaneOperations.swift`) — the lane operations that are more than one `LaneFS` call, because a hook has to run alongside: `create` (create + `hooks.apply`), `archive` and `delete` (`hooks.cleanup` **first**, while the folder still exists). Both front ends call these — `LaneActions` for the panel, `Commands` for the CLI — so the ordering can't drift and a CLI archive can't silently skip the window teardown. Single-call ops (rename, unarchive, set description) stay direct `LaneFS` calls.
 
 `LaneModel` (`UI/LaneModel.swift`) is the navigation brain: a `stack` of levels (level 0 = lane list is implicit/empty stack), `query`, `selection`.
 `PanelController` installs a local `NSEvent` key monitor and routes keys into the model (so the search field keeps text input while ↑↓↵→← drive navigation).
